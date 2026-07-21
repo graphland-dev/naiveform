@@ -1,0 +1,20 @@
+procs:
+  api:
+    shell: bun run dev
+    cwd: ./apps/api
+    color: blue
+
+  console:
+    shell: bun run dev
+    cwd: ./apps/console
+    color: magenta
+
+  form:
+    shell: bun run dev
+    cwd: ./apps/form
+    color: green
+
+  landing:
+    shell: bun run dev
+    cwd: ./apps/landing
+    color: yellow

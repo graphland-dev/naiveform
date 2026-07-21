@@ -1,29 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Button } from "@repo/design-system/button";
-import { useUser } from "@clerk/clerk-react";
-import { useMutation, useQuery } from "@repo/convex/react";
-import { api } from "@repo/convex";
-import { getErrorMessage } from "@repo/convex/error";
-import { useForm } from "react-hook-form";
-import type { Control } from "react-hook-form";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { FormInput } from "@repo/design-system/form/form-input";
-import { FormTextarea } from "@repo/design-system/form/form-textarea";
+import { Button } from "@/components/ui/button";
+import { FormFieldInput } from "@/components/form/form-field-input";
+import { FormFieldTextArea } from "@/components/form/form-field-textarea";
 import { getTemplateById } from "@/lib/templates.config";
-
-/** "Event form" -> "event-form-abc12def" */
-function createFormSlugFromTitle(title: string): string {
-  const base = title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 50);
-  const slugBase = base || "form";
-  const random = crypto.randomUUID().slice(0, 8);
-  return `${slugBase}-${random}`;
-}
+import {
+  createFormMutationFn,
+  createFormSlugFromTitle,
+  formsQueryKey,
+} from "./~util";
 
 const newFormSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -39,14 +27,16 @@ export const Route = createFileRoute("/forms/new")({
 
 function NewFormPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { templateId } = Route.useSearch();
   const template = templateId ? getTemplateById(templateId) : undefined;
-  const { user } = useUser();
-  const convexUser = useQuery(
-    api.users.getByAuthId,
-    user?.id ? { authId: user.id } : "skip"
-  );
-  const createForm = useMutation(api.forms.create);
+
+  const createMutation = useMutation({
+    mutationFn: createFormMutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: formsQueryKey });
+    },
+  });
 
   const form = useForm<NewFormValues>({
     resolver: zodResolver(newFormSchema),
@@ -58,35 +48,28 @@ function NewFormPage() {
 
   const {
     handleSubmit,
+    control,
     formState: { isSubmitting },
     setError,
   } = form;
 
   const onSubmit = async (data: NewFormValues) => {
-    if (!user?.id) {
-      setError("root", { message: "You must be signed in to create a form." });
-      return;
-    }
-    const ownerId = convexUser?.id;
-    if (!ownerId) {
-      setError("root", {
-        message: "Your account is still syncing. Please try again in a moment.",
-      });
-      return;
-    }
     try {
       const title = data.title.trim() || "Untitled form";
-      const formId = await createForm({
+      const created = await createMutation.mutateAsync({
         title,
         description: data.description?.trim() || undefined,
-        userId: ownerId,
         blocks: template?.form.blocks,
         slug: createFormSlugFromTitle(title),
       });
-      navigate({ to: "/forms/$formId", params: { formId } });
+      navigate({
+        to: "/forms/$formId",
+        params: { formId: created.id },
+      });
     } catch (err) {
       setError("root", {
-        message: getErrorMessage(err, "Failed to create form"),
+        message:
+          err instanceof Error ? err.message : "Failed to create form",
       });
     }
   };
@@ -102,19 +85,31 @@ function NewFormPage() {
         onSubmit={handleSubmit(onSubmit)}
         className="mt-6 space-y-4"
       >
-        <FormInput
+        <Controller
           name="title"
-          control={form.control as Control<NewFormValues>}
-          label="Form title"
-          placeholder="Untitled form"
-          required
+          control={control}
+          render={({ field, fieldState }) => (
+            <FormFieldInput
+              label="Form title"
+              placeholder="Untitled form"
+              required
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
-        <FormTextarea
+        <Controller
           name="description"
-          control={form.control as Control<NewFormValues>}
-          label="Description (optional)"
-          placeholder="Add a short description for respondents"
-          rows={3}
+          control={control}
+          render={({ field, fieldState }) => (
+            <FormFieldTextArea
+              label="Description (optional)"
+              placeholder="Add a short description for respondents"
+              rows={3}
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
         {form.formState.errors.root && (
           <p className="text-sm text-destructive" role="alert">
@@ -122,24 +117,10 @@ function NewFormPage() {
           </p>
         )}
         <div className="flex gap-2">
-          <Button
-            type="submit"
-            disabled={
-              isSubmitting || convexUser === undefined || convexUser === null
-            }
-          >
-            {isSubmitting
-              ? "Creating…"
-              : convexUser === undefined
-                ? "Loading…"
-                : "Create form"}
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Creating…" : "Create form"}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            asChild
-            disabled={isSubmitting}
-          >
+          <Button type="button" variant="outline" asChild disabled={isSubmitting}>
             <Link to="/">Cancel</Link>
           </Button>
         </div>

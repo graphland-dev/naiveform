@@ -1,41 +1,64 @@
 import {
   Outlet,
-  createRootRoute,
+  createRootRouteWithContext,
   Link,
   useLocation,
   Navigate,
 } from "@tanstack/react-router";
-import { UserButton, useAuth } from "@clerk/clerk-react";
+import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { LogOutIcon, SettingsIcon } from "lucide-react";
 
-export const Route = createRootRoute({
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { auth } from "@/lib/auth";
+import type {
+  AuthSessionData,
+  CurrentOrganization,
+} from "@/lib/organizations";
+
+export interface IRouteContext {
+  session: AuthSessionData | null;
+  currentOrganization: CurrentOrganization;
+  currentMemberRole: string | null;
+}
+
+export const Route = createRootRouteWithContext<IRouteContext>()({
   component: RootComponent,
 });
 
-const AUTH_ROUTES = ["/sign-in", "/sign-up"];
+const AUTH_ROUTES = ["/access"];
 
 const mainNav = [
   { to: "/", label: "Dashboard" },
   { to: "/templates", label: "Templates" },
-];
+] as const;
 
 function RootComponent() {
-  const { isSignedIn, isLoaded } = useAuth();
+  const { session } = Route.useRouteContext();
   const { pathname } = useLocation();
   const isAuthRoute = AUTH_ROUTES.some((route) => pathname.startsWith(route));
-
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-muted-foreground">Loading…</div>
-      </div>
-    );
-  }
+  const isSignedIn = Boolean(session?.user);
 
   if (!isSignedIn) {
     if (isAuthRoute) {
-      return <Outlet />;
+      return (
+        <>
+          <Outlet />
+          {!import.meta.env.PROD && (
+            <TanStackRouterDevtools position="bottom-right" />
+          )}
+        </>
+      );
     }
-    return <Navigate to="/sign-in" />;
+    return <Navigate to="/access" search={{ redirect: pathname }} />;
   }
 
   if (isAuthRoute) {
@@ -68,11 +91,69 @@ function RootComponent() {
             ))}
           </div>
         </nav>
-        <UserButton afterSignOutUrl="/sign-in" />
+        <UserMenu />
       </header>
       <main className="flex-1 p-6">
         <Outlet />
       </main>
+      {!import.meta.env.PROD && (
+        <TanStackRouterDevtools position="bottom-right" />
+      )}
     </div>
+  );
+}
+
+function UserMenu() {
+  const { session } = Route.useRouteContext();
+  const user = session?.user;
+  const initials = user?.name
+    ? user.name
+        .split(" ")
+        .map((part: string) => part.charAt(0))
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "U";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full"
+          aria-label="Account menu"
+        >
+          <Avatar size="sm">
+            <AvatarImage src={user?.image ?? undefined} alt={user?.name ?? ""} />
+            <AvatarFallback>{initials}</AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">{user?.name}</span>
+            <span className="text-xs text-muted-foreground">{user?.email}</span>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/account">
+            <SettingsIcon className="size-4" />
+            Account
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={async () => {
+            await auth.signOut();
+            window.location.href = "/access";
+          }}
+        >
+          <LogOutIcon className="size-4" />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

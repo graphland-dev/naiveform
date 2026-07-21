@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { Button } from "@repo/design-system/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
   DialogTrigger,
-} from "@repo/design-system/dialog";
+} from "@/components/ui/dialog";
 import {
   CONTENT_BLOCK_TYPES,
   INPUT_BLOCK_TYPES,
   type ContentBlock,
   type InputBlock,
 } from "@/lib/form-builder-types";
-import { cn } from "@repo/design-system/utils";
+import { cn } from "@/lib/utils";
 
 export interface AddBlockDialogProps {
   onAddContent: (type: ContentBlock["type"]) => void;

@@ -1,6 +1,5 @@
 import { useState, useCallback, useEffect, useRef, type ReactNode } from "react";
-import { useMutation } from "@repo/convex/react";
-import { api } from "@repo/convex";
+import { arrayMove } from "@dnd-kit/sortable";
 import { FormBuilderContext } from "./form-builder-context";
 import type { FormBlock } from "@repo/types";
 import {
@@ -10,7 +9,7 @@ import {
   CONTENT_BLOCK_TYPES,
 } from "@repo/types";
 import type { InputBlock, ContentBlock } from "@repo/types";
-import { arrayMove } from "@dnd-kit/sortable";
+import { updateForm } from "@/lib/forms-store";
 
 function uniqueBlockId(prefix: string, existingIds: string[]): string {
   const set = new Set(existingIds);
@@ -31,7 +30,6 @@ export function FormBuilderProvider({
   formId,
   initialBlocks,
 }: FormBuilderProviderProps) {
-  const updateForm = useMutation(api.forms.update);
   const [blocks, setBlocks] = useState<FormBlock[]>(() => [
     createEmptyInputBlock(uniqueBlockId("field", [])),
   ]);
@@ -50,8 +48,8 @@ export function FormBuilderProvider({
 
   const saveForm = useCallback(async () => {
     if (!formId) return;
-    await updateForm({ formId, blocks });
-  }, [formId, blocks, updateForm]);
+    await updateForm(formId, { blocks });
+  }, [formId, blocks]);
 
   const updateBlock = useCallback((id: string, updates: Partial<FormBlock>) => {
     setBlocks((prev): FormBlock[] => {

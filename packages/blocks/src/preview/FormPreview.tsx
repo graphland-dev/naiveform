@@ -6,6 +6,7 @@ import {
   defaultInputClass,
   DropdownInput,
   EmailInput,
+  FileInput,
   LinearScaleInput,
   LongTextInput,
   NumberInput,
@@ -104,6 +105,9 @@ export function FormPreview({
                   <LinearScaleInput block={q} className={inputClass} />
                 )}
                 {q.type === "yes_no" && <YesNoInput block={q} />}
+                {q.type === "file" && (
+                  <FileInput block={q} className={inputClass} disabled />
+                )}
               </div>
             );
           })

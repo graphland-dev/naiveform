@@ -1,31 +1,22 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { ClerkProvider } from "@clerk/clerk-react";
-import * as Sentry from "@sentry/react";
-
-import { ConvexProviderWithURL } from "@repo/convex/react";
-import { routeTree } from "./routeTree.gen";
+import { RouterProvider, createRouter } from "@tanstack/react-router";
+import { StrictMode, useEffect, useMemo, useRef } from "react";
+import ReactDOM from "react-dom/client";
 import "./index.css";
 
-const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-const CONVEX_URL = import.meta.env.VITE_CONVEX_URL;
+import LoadingScreen from "./components/LoadingScreen";
+import CommonProvider from "./providers/CommonProvider";
+import { bootstrapQueryKey, fetchBootstrap } from "./lib/bootstrap";
+import { routeTree } from "./routeTree.gen";
+import { useQuery } from "@tanstack/react-query";
 
-if (!PUBLISHABLE_KEY) {
-  throw new Error("Add your Clerk Publishable Key to the .env file");
-}
-if (!CONVEX_URL) {
-  throw new Error("Add VITE_CONVEX_URL to the .env file");
-}
-
-Sentry.init({
-  dsn: import.meta.env.VITE_SENTRY_DSN,
-  // Setting this option to true will send default PII data to Sentry.
-  // For example, automatic IP address collection on events
-  sendDefaultPii: true,
+const router = createRouter({
+  routeTree,
+  context: {
+    session: null,
+    currentOrganization: null,
+    currentMemberRole: null,
+  },
 });
-
-const router = createRouter({ routeTree });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -33,12 +24,67 @@ declare module "@tanstack/react-router" {
   }
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ConvexProviderWithURL url={CONVEX_URL}>
-      <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
-        <RouterProvider router={router} />
-      </ClerkProvider>
-    </ConvexProviderWithURL>
-  </StrictMode>
-);
+const emptyRouterContext = {
+  session: null,
+  currentOrganization: null,
+  currentMemberRole: null,
+};
+
+const Bootstrap = () => {
+  const bootstrapQuery = useQuery({
+    queryKey: bootstrapQueryKey,
+    queryFn: fetchBootstrap,
+  });
+
+  const bootstrap = bootstrapQuery.data ?? emptyRouterContext;
+
+  const routerContext = useMemo(
+    () => ({
+      session: bootstrap.session,
+      currentOrganization: bootstrap.currentOrganization,
+      currentMemberRole: bootstrap.currentMemberRole,
+    }),
+    [
+      bootstrap.session,
+      bootstrap.currentOrganization,
+      bootstrap.currentMemberRole,
+    ],
+  );
+
+  const hasSyncedRouterContext = useRef(false);
+
+  useEffect(() => {
+    if (!bootstrapQuery.data) {
+      return;
+    }
+
+    if (!hasSyncedRouterContext.current) {
+      hasSyncedRouterContext.current = true;
+      return;
+    }
+
+    void router.invalidate();
+  }, [routerContext, bootstrapQuery.data]);
+
+  if (bootstrapQuery.isLoading && !bootstrapQuery.data) {
+    return <LoadingScreen label="Bootstrapping..." />;
+  }
+
+  if (bootstrapQuery.isError) {
+    return <RouterProvider router={router} context={emptyRouterContext} />;
+  }
+
+  return <RouterProvider router={router} context={routerContext} />;
+};
+
+const rootElement = document.getElementById("root")!;
+if (!rootElement.innerHTML) {
+  const root = ReactDOM.createRoot(rootElement);
+  root.render(
+    <StrictMode>
+      <CommonProvider>
+        <Bootstrap />
+      </CommonProvider>
+    </StrictMode>,
+  );
+}

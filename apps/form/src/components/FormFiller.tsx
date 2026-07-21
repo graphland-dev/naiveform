@@ -1,14 +1,11 @@
 "use client";
 
 import { FormRenderer, type FormRendererValues } from "@repo/blocks";
-import { api } from "@repo/convex";
-import type { Doc } from "@repo/convex/dataModel";
-import { useQuery } from "@repo/convex/react";
 import { Button } from "@repo/design-system/button";
-import type { SubmitFormSuccess } from "@repo/types";
+import type { FormBlock, SubmitFormSuccess } from "@repo/types";
 import { getFormBlocks, isInputBlock } from "@repo/types";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import axios, { AxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -16,18 +13,48 @@ import type { Resolver } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import { buildFormSchema } from "@/lib/formSchema";
 
+export type PublicForm = {
+  _id: string;
+  id: string;
+  title: string;
+  description?: string | null;
+  blocks?: FormBlock[];
+  slug?: string | null;
+  isClosed?: boolean;
+  archived?: boolean;
+  settings?: {
+    confirmationMessage?: string;
+    redirectUrl?: string;
+    closeAt?: number;
+    limitOneResponsePerPerson?: boolean;
+  };
+};
+
 interface FormFillerProps {
   formIdOrSlug: string;
 }
 
-/** Only mounts when form data exists so useForm gets correct defaultValues/schema (fixes prod RHF state). */
+function apiBase(): string {
+  return (
+    process.env.NEXT_PUBLIC_FORM_API_URL ?? "http://localhost:4001"
+  ).replace(/\/$/, "");
+}
+
+async function fetchPublicForm(formIdOrSlug: string): Promise<PublicForm | null> {
+  const { data } = await axios.get<PublicForm | null>(
+    `${apiBase()}/f/${encodeURIComponent(formIdOrSlug)}`,
+  );
+  return data;
+}
+
+/** Only mounts when form data exists so useForm gets correct defaultValues/schema. */
 function FormFillerForm({
   form,
   setSubmitted,
   setSubmitError,
   submitMutation,
 }: {
-  form: Doc<"forms">;
+  form: PublicForm;
   setSubmitted: (v: boolean) => void;
   setSubmitError: (v: string | null) => void;
   submitMutation: {
@@ -152,13 +179,14 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
   const [isPastCloseTime, setIsPastCloseTime] = useState<boolean | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const formBySlug = useQuery(api.forms.getBySlug, { slug: formIdOrSlug });
-  const formById = useQuery(
-    api.forms.get,
-    formBySlug === null ? { formId: formIdOrSlug } : "skip"
-  );
-
-  const form = formBySlug ?? (formBySlug === null ? formById : undefined);
+  const {
+    data: form,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["public-form", formIdOrSlug],
+    queryFn: () => fetchPublicForm(formIdOrSlug),
+  });
 
   const submitMutation = useMutation({
     mutationFn: async ({
@@ -170,14 +198,14 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
     }) => {
       try {
         const res = await axios.post<SubmitFormSuccess>(
-          `${process.env.NEXT_PUBLIC_FORM_API_URL}/f/${formId}`,
+          `${apiBase()}/f/${formId}`,
           { values: payload },
           {
             headers: { "Content-Type": "application/json" },
             maxRedirects: 0,
             validateStatus: (status: number) =>
               status === 200 || status === 201 || status === 302,
-          }
+          },
         );
         if (res.status === 302) {
           const location = res.headers.location ?? res.headers["location"];
@@ -186,8 +214,12 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
         return { success: res.data };
       } catch (err: unknown) {
         if (err instanceof AxiosError) {
-          console.log(JSON.stringify(err.response?.data, null, 2));
+          const msg =
+            (err.response?.data as { message?: string | string[] })?.message ??
+            err.message;
+          throw new Error(Array.isArray(msg) ? msg.join(", ") : String(msg));
         }
+        throw err;
       }
     },
   });
@@ -211,7 +243,7 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
     return () => clearTimeout(id);
   }, [form?.settings?.closeAt]);
 
-  if (form === undefined) {
+  if (isLoading) {
     return (
       <div className="flex min-h-[200px] items-center justify-center text-muted-foreground">
         Loading form…
@@ -219,7 +251,7 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
     );
   }
 
-  if (form === null) {
+  if (isError || form === null || form === undefined) {
     return (
       <div className="mx-auto max-w-2xl rounded-lg border border-border bg-card p-8 text-center">
         <h1 className="text-xl font-semibold text-foreground">
@@ -272,19 +304,21 @@ export function FormFiller({ formIdOrSlug }: FormFillerProps) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <>
       {submitError && (
-        <div className="mb-6 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+        <div
+          className="mx-auto mb-4 max-w-3xl rounded-lg border border-destructive/50 bg-destructive/10 p-4"
+          role="alert"
+        >
           <p className="text-sm font-medium text-destructive">{submitError}</p>
         </div>
       )}
       <FormFillerForm
-        key={form._id}
         form={form}
         setSubmitted={setSubmitted}
         setSubmitError={setSubmitError}
         submitMutation={submitMutation}
       />
-    </div>
+    </>
   );
 }

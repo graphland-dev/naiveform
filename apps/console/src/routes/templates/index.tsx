@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Eye, FilePlus } from "lucide-react";
-import { Button } from "@repo/design-system/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@repo/design-system/dialog";
+} from "@/components/ui/dialog";
 import { TEMPLATES, getTemplateById } from "@/lib/templates.config";
 import { FormPreview } from "@repo/blocks";
 
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/templates/")({
 
 function TemplatesPage() {
   const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(
-    null
+    null,
   );
   const previewTemplate = previewTemplateId
     ? getTemplateById(previewTemplateId)
@@ -37,9 +37,7 @@ function TemplatesPage() {
             className="p-4 border border-border rounded-lg bg-card hover:bg-muted/50 transition-colors"
           >
             <h3 className="font-medium text-foreground">{t.name}</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t.description}
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">{t.description}</p>
             <div className="mt-3 flex gap-2">
               <Button
                 type="button"

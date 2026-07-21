@@ -9,7 +9,7 @@ import {
   createEmptyContentBlock,
 } from "@repo/types";
 import { ChevronDown, ChevronRight, HelpCircle } from "lucide-react";
-import { Button } from "@repo/design-system/button";
+import { Button } from "@/components/ui/button";
 
 interface SortableBlockItemProps {
   block: FormBlock;
@@ -483,6 +483,53 @@ export function SortableBlockItem({
                 placeholder="e.g. Choose one"
                 className={inputClass}
               />
+            </div>
+          )}
+
+          {q.type === "file" && (
+            <div className="rounded-md border border-border bg-muted/30 p-2 space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                File settings
+              </span>
+              <div>
+                <label className="text-muted-foreground text-xs block mb-0.5">
+                  Accept (MIME / extensions)
+                </label>
+                <input
+                  type="text"
+                  value={q.settings?.accept ?? "*/*"}
+                  onChange={(e) =>
+                    onUpdate(block.id, {
+                      settings: {
+                        ...q.settings,
+                        accept: e.target.value || "*/*",
+                      },
+                    })
+                  }
+                  placeholder="e.g. image/*,.pdf"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="text-muted-foreground text-xs block mb-0.5">
+                  Max size (MB)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={q.settings?.maxSizeMb ?? 10}
+                  onChange={(e) =>
+                    onUpdate(block.id, {
+                      settings: {
+                        ...q.settings,
+                        maxSizeMb: parseInt(e.target.value, 10) || 10,
+                      },
+                    })
+                  }
+                  className={`${inputClass} w-24`}
+                />
+              </div>
             </div>
           )}
 

@@ -1,12 +1,16 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useMutation } from "@repo/convex/react";
-import { api } from "@repo/convex";
-import { getErrorMessage } from "@repo/convex/error";
-import { Button } from "@repo/design-system/button";
-import { FormFieldGroup } from "@repo/design-system/form/form-field-group";
-import { Input } from "@repo/design-system/input";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HelpCircle, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  formQueryKey,
+  formQueryOptions,
+  formWebhookLogsQueryOptions,
+  formsQueryKey,
+  updateFormMutationFn,
+} from "./~util";
 
 const WEBHOOK_PAYLOAD_EXAMPLE = {
   answers: {
@@ -26,12 +30,22 @@ export const Route = createFileRoute("/forms/$formId/webhooks")({
 
 function FormWebhooksPage() {
   const { formId } = useParams({ from: "/forms/$formId/webhooks" });
-  const form = useQuery(api.forms.get, { formId: formId ?? "" });
-  const logs = useQuery(api.responses.listWebhookLogsByForm, {
-    formId: formId ?? "",
-    limit: 100,
+  const queryClient = useQueryClient();
+  const { data: form, isLoading: formLoading } = useQuery(
+    formQueryOptions(formId ?? ""),
+  );
+  const { data: logs = [], isLoading: logsLoading } = useQuery(
+    formWebhookLogsQueryOptions(formId ?? ""),
+  );
+  const updateMutation = useMutation({
+    mutationFn: updateFormMutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: formQueryKey(formId ?? ""),
+      });
+      void queryClient.invalidateQueries({ queryKey: formsQueryKey });
+    },
   });
-  const updateForm = useMutation(api.forms.update);
   const [webhookUrls, setWebhookUrls] = useState<string[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,7 +60,9 @@ function FormWebhooksPage() {
     }
     if (hasSyncedRef.current) return;
     hasSyncedRef.current = true;
-    const urls = (Array.isArray(form.settings?.webhooks) ? form.settings.webhooks : []) as string[];
+    const urls = (
+      Array.isArray(form.settings?.webhooks) ? form.settings.webhooks : []
+    ) as string[];
     queueMicrotask(() => setWebhookUrls(urls));
   }, [form, formId]);
 
@@ -56,37 +72,41 @@ function FormWebhooksPage() {
     setSaving(true);
     const trimmed = webhookUrls.map((u) => u.trim()).filter((u) => u.length > 0);
     try {
-      await updateForm({
-        formId: formId ?? "",
-        settings: {
-          ...form.settings,
-          webhooks: trimmed,
+      await updateMutation.mutateAsync({
+        id: formId ?? "",
+        patch: {
+          settings: {
+            ...form.settings,
+            webhooks: trimmed,
+          },
         },
       });
     } catch (err) {
-      setSaveError(getErrorMessage(err, "Failed to save webhooks"));
+      setSaveError(
+        err instanceof Error ? err.message : "Failed to save webhooks",
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  if (form === undefined || logs === undefined) {
-    return (
-      <div className="text-muted-foreground">Loading webhooks…</div>
-    );
+  if (formLoading || logsLoading) {
+    return <div className="text-muted-foreground">Loading webhooks…</div>;
   }
-  if (form === null) {
-    return (
-      <div className="text-destructive">Form not found.</div>
-    );
+  if (!form) {
+    return <div className="text-destructive">Form not found.</div>;
   }
 
   return (
     <div className="space-y-8">
-      <FormFieldGroup
-        title="Webhook URLs"
-        description="We'll POST the submission payload (form title, response ID, submitted at, answers) to each URL when someone submits the form."
-      >
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Webhook URLs</h2>
+          <p className="text-sm text-muted-foreground">
+            We&apos;ll POST the submission payload (form title, response ID,
+            submitted at, answers) to each URL when someone submits the form.
+          </p>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center gap-1.5">
             <span className="block text-sm font-medium text-foreground">
@@ -165,20 +185,21 @@ function FormWebhooksPage() {
               {saveError}
             </p>
           )}
-          <Button
-            type="button"
-            onClick={handleSaveWebhooks}
-            disabled={saving}
-          >
+          <Button type="button" onClick={handleSaveWebhooks} disabled={saving}>
             {saving ? "Saving…" : "Save webhooks"}
           </Button>
         </div>
-      </FormFieldGroup>
+      </section>
 
-      <FormFieldGroup
-        title="Delivery logs"
-        description="Recent webhook delivery attempts for this form."
-      >
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">
+            Delivery logs
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Recent webhook delivery attempts for this form.
+          </p>
+        </div>
         {logs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No deliveries yet. Submissions will appear here once webhooks are
@@ -206,11 +227,11 @@ function FormWebhooksPage() {
               <tbody>
                 {logs.map((log) => (
                   <tr
-                    key={log._id}
+                    key={log.id}
                     className="border-b border-border last:border-0 hover:bg-muted/30"
                   >
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                      {new Date(log._creationTime).toLocaleString(undefined, {
+                      {new Date(log.createdAt).toLocaleString(undefined, {
                         dateStyle: "short",
                         timeStyle: "short",
                       })}
@@ -249,7 +270,7 @@ function FormWebhooksPage() {
             </table>
           </div>
         )}
-      </FormFieldGroup>
+      </section>
     </div>
   );
 }

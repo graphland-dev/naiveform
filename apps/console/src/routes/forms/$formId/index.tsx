@@ -1,15 +1,17 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@repo/convex/react";
-import { api } from "@repo/convex";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { FormEditor } from "../../../components/form-builder/FormEditor";
+import { FormEditor } from "@/components/form-builder/FormEditor";
 import { FormPreview } from "@repo/blocks";
 import { useFormBuilder } from "@/components/form-builder/form-builder-context";
-import { Button } from "@repo/design-system/button";
+import { Button } from "@/components/ui/button";
 import type { InputBlock } from "@repo/types";
 import { isInputBlock } from "@repo/types";
 import { buildHeadlessHtml } from "@/lib/headlessHtml";
+import { formQueryOptions } from "./~util";
+import { formsQueryKey } from "../~util";
+import { useQueryClient } from "@tanstack/react-query";
 
 const FORM_APP_URL = import.meta.env.VITE_FORM_APP_URL ?? "";
 const HEADLESS_FORM_ACTION_URL = (
@@ -46,6 +48,8 @@ function sampleValue(b: InputBlock): string {
       return "3";
     case "yes_no":
       return "yes";
+    case "file":
+      return "https://example.com/sample.pdf";
     default:
       return "Your answer";
   }
@@ -54,7 +58,7 @@ function sampleValue(b: InputBlock): string {
 function buildApiCurl(
   formId: string,
   inputBlocks: InputBlock[],
-  baseUrl: string
+  baseUrl: string,
 ): string {
   const url = `${baseUrl}/form-submission/${formId}`;
   const values: Record<string, string> = {};
@@ -93,13 +97,14 @@ function formatLastSaved(ms: number): string {
 
 function FormEditorPage() {
   const { formId } = useParams({ from: "/forms/$formId/" });
-  const form = useQuery(api.forms.get, { formId: formId ?? "" });
+  const queryClient = useQueryClient();
+  const { data: form } = useQuery(formQueryOptions(formId ?? ""));
   const { blocks, saveForm } = useFormBuilder();
   const inputBlocks = blocks.filter(isInputBlock);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [previewTab, setPreviewTab] = useState<"preview" | "headless" | "api">(
-    "preview"
+    "preview",
   );
 
   const handleSave = async () => {
@@ -107,6 +112,10 @@ function FormEditorPage() {
     try {
       await saveForm();
       setLastSavedAt(Date.now());
+      void queryClient.invalidateQueries({
+        queryKey: formQueryOptions(formId ?? "").queryKey,
+      });
+      void queryClient.invalidateQueries({ queryKey: formsQueryKey });
     } finally {
       setIsSaving(false);
     }
@@ -114,9 +123,10 @@ function FormEditorPage() {
 
   const savedAt = lastSavedAt ?? form?.updatedAt;
   const formIdOrSlug = form?.slug?.trim() || form?.id || formId;
-  const headlessActionUrl = HEADLESS_FORM_ACTION_URL && form?.id
-    ? `${HEADLESS_FORM_ACTION_URL}/html-action/${form.id}`
-    : "";
+  const headlessActionUrl =
+    HEADLESS_FORM_ACTION_URL && form?.id
+      ? `${HEADLESS_FORM_ACTION_URL}/html-action/${form.id}`
+      : "";
   const headlessHtml = headlessActionUrl
     ? buildHeadlessHtml(blocks, headlessActionUrl)
     : "";

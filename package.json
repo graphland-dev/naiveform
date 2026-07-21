@@ -1,31 +1,16 @@
 {
-  "name": "naiveform",
+  "name": "naiveform-monorepo",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
-    "lint": "turbo run lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "check-types": "turbo run check-types"
+    "dev": "mprocs"
   },
-  "devDependencies": {
-    "prettier": "^3.7.4",
-    "turbo": "^2.8.9",
-    "typescript": "5.9.2"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "packageManager": "bun@1.3.5",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
-  "overrides": {
-    "react-hook-form": "7.71.2",
-    "esbuild": "0.25.10"
-  },
-  "dependencies": {
-    "@clerk/backend": "^2.32.1"
+  "devDependencies": {
+    "mprocs": "^0.9.5",
+    "typescript": "^5.9.3"
   }
 }

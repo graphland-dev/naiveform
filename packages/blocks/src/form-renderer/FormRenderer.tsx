@@ -6,6 +6,7 @@ import {
   defaultInputClass,
   DropdownInput,
   EmailInput,
+  FileInput,
   LinearScaleInput,
   LongTextInput,
   NumberInput,
@@ -37,6 +38,8 @@ export interface FormRendererProps {
   setValue: UseFormSetValue<FormRendererValues>;
   watch: UseFormWatch<FormRendererValues>;
   clearErrors: UseFormClearErrors<FormRendererValues>;
+  /** Upload handler for file blocks. Returns a public/storage URL. */
+  onUploadFile?: (file: File) => Promise<string>;
   /** Optional class for the container (e.g. space-y-6). */
   className?: string;
 }
@@ -51,6 +54,7 @@ function InputBlockField({
   watch,
   clearErrors,
   error,
+  onUploadFile,
 }: {
   block: InputBlock;
   register: FormRendererProps["register"];
@@ -59,6 +63,7 @@ function InputBlockField({
   watch: FormRendererProps["watch"];
   clearErrors: FormRendererProps["clearErrors"];
   error: { message?: string } | undefined;
+  onUploadFile?: FormRendererProps["onUploadFile"];
 }) {
   const { id, type, title } = block;
   const required = block.settings?.required ?? false;
@@ -196,6 +201,20 @@ function InputBlockField({
       {type === "yes_no" && (
         <YesNoInput block={block} register={register as never} error={error} />
       )}
+      {type === "file" && (
+        <FileInput
+          block={block}
+          value={typeof watch(id) === "string" ? (watch(id) as string) : undefined}
+          onChange={(url) => {
+            setValue(id, url, { shouldValidate: true });
+            clearErrors(id);
+          }}
+          onUpload={onUploadFile}
+          error={error}
+          className={fieldClass}
+          disabled={!onUploadFile}
+        />
+      )}
 
       {type !== "star_rating" && error && (
         <p className="text-sm text-destructive" role="alert">
@@ -216,6 +235,7 @@ export function FormRenderer({
   setValue,
   watch,
   clearErrors,
+  onUploadFile,
   className,
 }: FormRendererProps) {
   return (
@@ -245,6 +265,7 @@ export function FormRenderer({
               setValue={setValue}
               watch={watch}
               clearErrors={clearErrors}
+              onUploadFile={onUploadFile}
               error={errors[block.id]}
             />
           );

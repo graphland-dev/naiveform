@@ -1,10 +1,9 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
-import { useQuery } from "@repo/convex/react";
-import { api } from "@repo/convex";
-import { Button } from "@repo/design-system/button";
-import type { Doc } from "@repo/convex/dataModel";
-import { getFormBlocks } from "@repo/types";
-import { isInputBlock } from "@repo/types";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { getFormBlocks, isInputBlock } from "@repo/types";
+import type { FormResponseRecord } from "@/lib/forms-store";
+import { formQueryOptions, formResponsesQueryOptions } from "./~util";
 
 export const Route = createFileRoute("/forms/$formId/responses")({
   component: FormResponsesPage,
@@ -16,12 +15,11 @@ function escapeCsvCell(val: string): string {
 }
 
 function formatAnswerForCsv(
-  value: string | string[] | number | undefined
+  value: string | string[] | number | undefined,
 ): string {
   if (value === undefined) return "";
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "number") {
-    // Date answers are timestamps (ms); star ratings are small integers
     if (value > 1e12) {
       return new Date(value).toLocaleDateString(undefined, {
         year: "numeric",
@@ -34,23 +32,23 @@ function formatAnswerForCsv(
   return String(value);
 }
 
-function formatAnswer(
-  value: string | string[] | number | undefined
-): string {
+function formatAnswer(value: string | string[] | number | undefined): string {
   return formatAnswerForCsv(value);
 }
 
 function FormResponsesPage() {
   const { formId } = useParams({ from: "/forms/$formId/responses" });
-  const form = useQuery(api.forms.get, { formId: formId ?? "" });
-  const responses = useQuery(api.responses.listByForm, { formId: formId ?? "" });
+  const { data: form, isLoading: formLoading } = useQuery(
+    formQueryOptions(formId ?? ""),
+  );
+  const { data: responses = [], isLoading: responsesLoading } = useQuery(
+    formResponsesQueryOptions(formId ?? ""),
+  );
 
-  if (form === undefined || responses === undefined) {
-    return (
-      <div className="text-muted-foreground">Loading responses…</div>
-    );
+  if (formLoading || responsesLoading) {
+    return <div className="text-muted-foreground">Loading responses…</div>;
   }
-  if (form === null) {
+  if (!form) {
     return <div className="text-destructive">Form not found.</div>;
   }
 
@@ -58,21 +56,26 @@ function FormResponsesPage() {
   const inputBlocks = blocks.filter(isInputBlock);
 
   const exportCsv = () => {
-    const headers = ["Submitted", ...inputBlocks.map((b) => b.title || "(Untitled)")];
-    const rows = responses.map((r: Doc<"responses">) => [
-      new Date(r._creationTime).toLocaleString(undefined, {
+    const headers = [
+      "Submitted",
+      ...inputBlocks.map((b) => b.title || "(Untitled)"),
+    ];
+    const rows = responses.map((r: FormResponseRecord) => [
+      new Date(r.createdAt).toLocaleString(undefined, {
         dateStyle: "short",
         timeStyle: "short",
       }),
       ...inputBlocks.map((b) =>
-        formatAnswerForCsv(r.answers[b.title] ?? r.answers[b.id])
+        formatAnswerForCsv(r.answers[b.title] ?? r.answers[b.id]),
       ),
     ]);
     const csvContent = [
       headers.map(escapeCsvCell).join(","),
       ...rows.map((row) => row.map(escapeCsvCell).join(",")),
     ].join("\n");
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -87,7 +90,8 @@ function FormResponsesPage() {
         <div>
           <h2 className="text-lg font-semibold text-foreground">Responses</h2>
           <p className="text-muted-foreground text-sm">
-            {responses.length} {responses.length === 1 ? "response" : "responses"}
+            {responses.length}{" "}
+            {responses.length === 1 ? "response" : "responses"}
           </p>
         </div>
         {responses.length > 0 && (
@@ -122,17 +126,23 @@ function FormResponsesPage() {
             <tbody>
               {responses.map((r) => (
                 <tr
-                  key={r._id}
+                  key={r.id}
                   className="border-b border-border last:border-0 hover:bg-muted/30"
                 >
                   <td className="px-4 py-3 text-muted-foreground">
-                    {new Date(r._creationTime).toLocaleString(undefined, {
+                    {new Date(r.createdAt).toLocaleString(undefined, {
                       dateStyle: "short",
                       timeStyle: "short",
                     })}
                   </td>
                   {inputBlocks.map((b) => (
-                    <td key={b.id} className="px-4 py-3 text-foreground max-w-[200px] truncate" title={formatAnswer(r.answers[b.title] ?? r.answers[b.id])}>
+                    <td
+                      key={b.id}
+                      className="px-4 py-3 text-foreground max-w-[200px] truncate"
+                      title={formatAnswer(
+                        r.answers[b.title] ?? r.answers[b.id],
+                      )}
+                    >
                       {formatAnswer(r.answers[b.title] ?? r.answers[b.id])}
                     </td>
                   ))}

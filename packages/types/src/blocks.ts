@@ -150,6 +150,15 @@ export interface YesNoBlock extends CommonInputBlock {
   settings?: CommonInputBlock["settings"];
 }
 
+/** File upload — stores uploaded file URL/key as the answer. */
+export interface FileBlock extends CommonInputBlock {
+  type: "file";
+  settings?: CommonInputBlock["settings"] & {
+    accept?: string; // e.g. "image/*,.pdf"
+    maxSizeMb?: number; // default 10
+  };
+}
+
 export type InputBlock =
   | TextBlock
   | EmailBlock
@@ -165,7 +174,8 @@ export type InputBlock =
   | NumberBlock
   | StarRatingBlock
   | LinearScaleBlock
-  | YesNoBlock;
+  | YesNoBlock
+  | FileBlock;
 
 // --------------------
 // Content blocks
@@ -266,6 +276,7 @@ const INPUT_BLOCK_TYPES: { type: InputBlock["type"]; label: string }[] = [
   { type: "star_rating", label: "Star rating" },
   { type: "linear_scale", label: "Linear scale" },
   { type: "yes_no", label: "Yes/No" },
+  { type: "file", label: "File upload" },
 ];
 
 const CONTENT_BLOCK_TYPES: { type: ContentBlock["type"]; label: string }[] = [
@@ -297,6 +308,12 @@ export function createEmptyInputBlock(
     return {
       ...base,
       settings: { required: false, min: 1, max: 5 },
+    } as InputBlock;
+  }
+  if (type === "file") {
+    return {
+      ...base,
+      settings: { required: false, accept: "*/*", maxSizeMb: 10 },
     } as InputBlock;
   }
   return base as InputBlock;

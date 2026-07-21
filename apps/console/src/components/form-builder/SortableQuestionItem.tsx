@@ -12,7 +12,7 @@ import {
   getDefaultOptions,
 } from "../../lib/form-builder-types";
 import { HelpCircle } from "lucide-react";
-import { Button } from "@repo/design-system/button";
+import { Button } from "@/components/ui/button";
 
 interface SortableQuestionItemProps {
   question: FormQuestion;

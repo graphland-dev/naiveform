@@ -8,32 +8,63 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as TemplatesRouteImport } from './routes/templates'
-import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
-import { Route as FormsNewRouteImport } from './routes/forms/new'
-import { Route as FormsFormIdRouteImport } from './routes/forms/$formId'
-import { Route as FormsFormIdIndexRouteImport } from './routes/forms/$formId/index'
-import { Route as FormsFormIdWebhooksRouteImport } from './routes/forms/$formId/webhooks'
-import { Route as FormsFormIdShareRouteImport } from './routes/forms/$formId/share'
-import { Route as FormsFormIdSettingsRouteImport } from './routes/forms/$formId/settings'
-import { Route as FormsFormIdResponsesRouteImport } from './routes/forms/$formId/responses'
+import { createFileRoute } from '@tanstack/react-router'
 
+import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as WorkspaceRouteImport } from './routes/workspace'
+import { Route as AccessIndexRouteImport } from './routes/access/index'
+import { Route as FormsFormIdRouteImport } from './routes/forms/$formId'
+import { Route as FormsNewRouteImport } from './routes/forms/new'
+import { Route as TemplatesIndexRouteImport } from './routes/templates/index'
+import { Route as FormsFormIdIndexRouteImport } from './routes/forms/$formId/index'
+import { Route as FormsFormIdResponsesRouteImport } from './routes/forms/$formId/responses'
+import { Route as FormsFormIdSettingsRouteImport } from './routes/forms/$formId/settings'
+import { Route as FormsFormIdShareRouteImport } from './routes/forms/$formId/share'
+import { Route as FormsFormIdWebhooksRouteImport } from './routes/forms/$formId/webhooks'
+
+const AccountIndexLazyRouteImport = createFileRoute('/account/')()
+
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TemplatesRoute = TemplatesRouteImport.update({
   id: '/templates',
   path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignInRoute = SignInRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
+const AccessIndexRoute = AccessIndexRouteImport.update({
+  id: '/access/',
+  path: '/access/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountIndexLazyRoute = AccountIndexLazyRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AccountRoute,
+} as any).lazy(() => import('./routes/account/index.lazy').then((d) => d.Route))
+const FormsFormIdRoute = FormsFormIdRouteImport.update({
+  id: '/forms/$formId',
+  path: '/forms/$formId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormsNewRoute = FormsNewRouteImport.update({
+  id: '/forms/new',
+  path: '/forms/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
@@ -41,34 +72,9 @@ const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
   path: '/',
   getParentRoute: () => TemplatesRoute,
 } as any)
-const FormsNewRoute = FormsNewRouteImport.update({
-  id: '/forms/new',
-  path: '/forms/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FormsFormIdRoute = FormsFormIdRouteImport.update({
-  id: '/forms/$formId',
-  path: '/forms/$formId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const FormsFormIdIndexRoute = FormsFormIdIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => FormsFormIdRoute,
-} as any)
-const FormsFormIdWebhooksRoute = FormsFormIdWebhooksRouteImport.update({
-  id: '/webhooks',
-  path: '/webhooks',
-  getParentRoute: () => FormsFormIdRoute,
-} as any)
-const FormsFormIdShareRoute = FormsFormIdShareRouteImport.update({
-  id: '/share',
-  path: '/share',
-  getParentRoute: () => FormsFormIdRoute,
-} as any)
-const FormsFormIdSettingsRoute = FormsFormIdSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => FormsFormIdRoute,
 } as any)
 const FormsFormIdResponsesRoute = FormsFormIdResponsesRouteImport.update({
@@ -76,14 +82,32 @@ const FormsFormIdResponsesRoute = FormsFormIdResponsesRouteImport.update({
   path: '/responses',
   getParentRoute: () => FormsFormIdRoute,
 } as any)
+const FormsFormIdSettingsRoute = FormsFormIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => FormsFormIdRoute,
+} as any)
+const FormsFormIdShareRoute = FormsFormIdShareRouteImport.update({
+  id: '/share',
+  path: '/share',
+  getParentRoute: () => FormsFormIdRoute,
+} as any)
+const FormsFormIdWebhooksRoute = FormsFormIdWebhooksRouteImport.update({
+  id: '/webhooks',
+  path: '/webhooks',
+  getParentRoute: () => FormsFormIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/sign-in': typeof SignInRoute
+  '/account': typeof AccountRouteWithChildren
   '/templates': typeof TemplatesRouteWithChildren
+  '/workspace': typeof WorkspaceRoute
   '/forms/$formId': typeof FormsFormIdRouteWithChildren
   '/forms/new': typeof FormsNewRoute
+  '/access/': typeof AccessIndexRoute
   '/templates/': typeof TemplatesIndexRoute
+  '/account/': typeof AccountIndexLazyRoute
   '/forms/$formId/responses': typeof FormsFormIdResponsesRoute
   '/forms/$formId/settings': typeof FormsFormIdSettingsRoute
   '/forms/$formId/share': typeof FormsFormIdShareRoute
@@ -92,9 +116,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/sign-in': typeof SignInRoute
+  '/workspace': typeof WorkspaceRoute
   '/forms/new': typeof FormsNewRoute
+  '/access': typeof AccessIndexRoute
   '/templates': typeof TemplatesIndexRoute
+  '/account': typeof AccountIndexLazyRoute
   '/forms/$formId/responses': typeof FormsFormIdResponsesRoute
   '/forms/$formId/settings': typeof FormsFormIdSettingsRoute
   '/forms/$formId/share': typeof FormsFormIdShareRoute
@@ -104,11 +130,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/sign-in': typeof SignInRoute
+  '/account': typeof AccountRouteWithChildren
   '/templates': typeof TemplatesRouteWithChildren
+  '/workspace': typeof WorkspaceRoute
   '/forms/$formId': typeof FormsFormIdRouteWithChildren
   '/forms/new': typeof FormsNewRoute
+  '/access/': typeof AccessIndexRoute
   '/templates/': typeof TemplatesIndexRoute
+  '/account/': typeof AccountIndexLazyRoute
   '/forms/$formId/responses': typeof FormsFormIdResponsesRoute
   '/forms/$formId/settings': typeof FormsFormIdSettingsRoute
   '/forms/$formId/share': typeof FormsFormIdShareRoute
@@ -119,11 +148,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/sign-in'
+    | '/account'
     | '/templates'
+    | '/workspace'
     | '/forms/$formId'
     | '/forms/new'
+    | '/access/'
     | '/templates/'
+    | '/account/'
     | '/forms/$formId/responses'
     | '/forms/$formId/settings'
     | '/forms/$formId/share'
@@ -132,9 +164,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/sign-in'
+    | '/workspace'
     | '/forms/new'
+    | '/access'
     | '/templates'
+    | '/account'
     | '/forms/$formId/responses'
     | '/forms/$formId/settings'
     | '/forms/$formId/share'
@@ -143,11 +177,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/sign-in'
+    | '/account'
     | '/templates'
+    | '/workspace'
     | '/forms/$formId'
     | '/forms/new'
+    | '/access/'
     | '/templates/'
+    | '/account/'
     | '/forms/$formId/responses'
     | '/forms/$formId/settings'
     | '/forms/$formId/share'
@@ -157,14 +194,30 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SignInRoute: typeof SignInRoute
+  AccountRoute: typeof AccountRouteWithChildren
   TemplatesRoute: typeof TemplatesRouteWithChildren
+  WorkspaceRoute: typeof WorkspaceRoute
   FormsFormIdRoute: typeof FormsFormIdRouteWithChildren
   FormsNewRoute: typeof FormsNewRoute
+  AccessIndexRoute: typeof AccessIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/templates': {
       id: '/templates'
       path: '/templates'
@@ -172,18 +225,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
-      preLoaderRoute: typeof SignInRouteImport
+    '/workspace': {
+      id: '/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof WorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
+    '/access/': {
+      id: '/access/'
+      path: '/access'
+      fullPath: '/access/'
+      preLoaderRoute: typeof AccessIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/': {
+      id: '/account/'
       path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      fullPath: '/account/'
+      preLoaderRoute: typeof AccountIndexLazyRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/forms/$formId': {
+      id: '/forms/$formId'
+      path: '/forms/$formId'
+      fullPath: '/forms/$formId'
+      preLoaderRoute: typeof FormsFormIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forms/new': {
+      id: '/forms/new'
+      path: '/forms/new'
+      fullPath: '/forms/new'
+      preLoaderRoute: typeof FormsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/templates/': {
@@ -193,46 +267,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TemplatesIndexRouteImport
       parentRoute: typeof TemplatesRoute
     }
-    '/forms/new': {
-      id: '/forms/new'
-      path: '/forms/new'
-      fullPath: '/forms/new'
-      preLoaderRoute: typeof FormsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forms/$formId': {
-      id: '/forms/$formId'
-      path: '/forms/$formId'
-      fullPath: '/forms/$formId'
-      preLoaderRoute: typeof FormsFormIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/forms/$formId/': {
       id: '/forms/$formId/'
       path: '/'
       fullPath: '/forms/$formId/'
       preLoaderRoute: typeof FormsFormIdIndexRouteImport
-      parentRoute: typeof FormsFormIdRoute
-    }
-    '/forms/$formId/webhooks': {
-      id: '/forms/$formId/webhooks'
-      path: '/webhooks'
-      fullPath: '/forms/$formId/webhooks'
-      preLoaderRoute: typeof FormsFormIdWebhooksRouteImport
-      parentRoute: typeof FormsFormIdRoute
-    }
-    '/forms/$formId/share': {
-      id: '/forms/$formId/share'
-      path: '/share'
-      fullPath: '/forms/$formId/share'
-      preLoaderRoute: typeof FormsFormIdShareRouteImport
-      parentRoute: typeof FormsFormIdRoute
-    }
-    '/forms/$formId/settings': {
-      id: '/forms/$formId/settings'
-      path: '/settings'
-      fullPath: '/forms/$formId/settings'
-      preLoaderRoute: typeof FormsFormIdSettingsRouteImport
       parentRoute: typeof FormsFormIdRoute
     }
     '/forms/$formId/responses': {
@@ -242,8 +281,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FormsFormIdResponsesRouteImport
       parentRoute: typeof FormsFormIdRoute
     }
+    '/forms/$formId/settings': {
+      id: '/forms/$formId/settings'
+      path: '/settings'
+      fullPath: '/forms/$formId/settings'
+      preLoaderRoute: typeof FormsFormIdSettingsRouteImport
+      parentRoute: typeof FormsFormIdRoute
+    }
+    '/forms/$formId/share': {
+      id: '/forms/$formId/share'
+      path: '/share'
+      fullPath: '/forms/$formId/share'
+      preLoaderRoute: typeof FormsFormIdShareRouteImport
+      parentRoute: typeof FormsFormIdRoute
+    }
+    '/forms/$formId/webhooks': {
+      id: '/forms/$formId/webhooks'
+      path: '/webhooks'
+      fullPath: '/forms/$formId/webhooks'
+      preLoaderRoute: typeof FormsFormIdWebhooksRouteImport
+      parentRoute: typeof FormsFormIdRoute
+    }
   }
 }
+
+interface AccountRouteChildren {
+  AccountIndexLazyRoute: typeof AccountIndexLazyRoute
+}
+
+const AccountRouteChildren: AccountRouteChildren = {
+  AccountIndexLazyRoute: AccountIndexLazyRoute,
+}
+
+const AccountRouteWithChildren =
+  AccountRoute._addFileChildren(AccountRouteChildren)
 
 interface TemplatesRouteChildren {
   TemplatesIndexRoute: typeof TemplatesIndexRoute
@@ -279,10 +350,12 @@ const FormsFormIdRouteWithChildren = FormsFormIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SignInRoute: SignInRoute,
+  AccountRoute: AccountRouteWithChildren,
   TemplatesRoute: TemplatesRouteWithChildren,
+  WorkspaceRoute: WorkspaceRoute,
   FormsFormIdRoute: FormsFormIdRouteWithChildren,
   FormsNewRoute: FormsNewRoute,
+  AccessIndexRoute: AccessIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

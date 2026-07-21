@@ -137,6 +137,16 @@ export function buildHeadlessHtml(
       lines.push(
         `    <label><input type="radio" name="${name}" value="no"> No</label>`
       );
+    } else if (q.type === "file") {
+      lines.push(
+        `    <label for="${id}">${escapeHtml(title)}${q.settings?.required ? " *" : ""}</label>`
+      );
+      lines.push(
+        `    <input name="${name}" id="${id}" type="file"${req}>`
+      );
+      lines.push(
+        `    <!-- Upload via POST ${escapeHtml(scriptBase)}/v1/uploads then put the returned URL in your JSON body -->`
+      );
     }
   }
   lines.push(`    <button type="submit">Submit</button>`);

@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "@repo/design-system/button";
-import { useUser } from "@clerk/clerk-react";
-import { useQuery } from "@repo/convex/react";
-import { api } from "@repo/convex";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 import { TEMPLATES } from "@/lib/templates.config";
+import { formsListQueryOptions } from "./forms/~util";
 
 export const Route = createFileRoute("/")({
   component: DashboardPage,
@@ -20,11 +19,9 @@ function formatRelativeTime(ms: number) {
 }
 
 function DashboardPage() {
-  const { user } = useUser();
   const [showArchived, setShowArchived] = useState(false);
-  const forms = useQuery(
-    api.forms.listByUser,
-    user?.id ? { authId: user.id, showArchivedOnly: showArchived } : "skip"
+  const { data: forms, isLoading } = useQuery(
+    formsListQueryOptions(showArchived),
   );
 
   return (
@@ -50,15 +47,15 @@ function DashboardPage() {
         </div>
       </div>
 
-      {forms === undefined ? (
+      {isLoading ? (
         <div className="p-8 text-center text-muted-foreground">Loading…</div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {forms.map((form) => (
+          {forms?.map((form) => (
             <Link
-              key={form._id}
+              key={form.id}
               to="/forms/$formId"
-              params={{ formId: form.id ?? form._id }}
+              params={{ formId: form.id }}
               className="block p-4 border border-border rounded-lg bg-card hover:bg-muted/50 transition-colors text-left"
             >
               <div className="flex items-center gap-2">
@@ -100,7 +97,7 @@ const POPULAR_TEMPLATE_IDS = [
 
 function EmptyState() {
   const popularTemplates = POPULAR_TEMPLATE_IDS.map((id) =>
-    TEMPLATES.find((t) => t.id === id)
+    TEMPLATES.find((t) => t.id === id),
   ).filter(Boolean);
 
   return (

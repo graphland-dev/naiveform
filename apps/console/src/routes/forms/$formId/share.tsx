@@ -1,9 +1,9 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
-import { useQuery } from "@repo/convex/react";
-import { api } from "@repo/convex";
-import { Button } from "@repo/design-system/button";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 import { buildHeadlessHtml } from "@/lib/headlessHtml";
 import { getFormBlocks } from "@repo/types";
+import { formQueryOptions } from "./~util";
 
 const FORM_APP_URL = import.meta.env.VITE_FORM_APP_URL ?? "";
 const HEADLESS_FORM_ACTION_URL = (
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/forms/$formId/share")({
 
 function FormSharePage() {
   const { formId } = useParams({ from: "/forms/$formId/share" });
-  const form = useQuery(api.forms.get, { formId: formId ?? "" });
+  const { data: form } = useQuery(formQueryOptions(formId ?? ""));
   const formIdOrSlug = form?.slug?.trim() || form?.id || formId;
   const formUrl = FORM_APP_URL
     ? `${FORM_APP_URL.replace(/\/$/, "")}/${formIdOrSlug}`

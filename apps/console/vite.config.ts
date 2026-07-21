@@ -1,40 +1,31 @@
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
 import path from "path";
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
-import tanstackRouter from "@tanstack/router-plugin/vite";
 
-// https://vite.dev/config/
 export default defineConfig({
-  resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
-    dedupe: ["react", "react-dom", "react-hook-form"],
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: (id) => {
-          if (id.includes("node_modules")) {
-            if (id.includes("@clerk/")) return "clerk";
-            if (id.includes("convex")) return "convex";
-            if (id.includes("@dnd-kit")) return "dnd";
-          }
-        },
-      },
-    },
-    chunkSizeWarningLimit: 600,
-  },
   plugins: [
     tanstackRouter({
       target: "react",
-      routesDirectory: "./src/routes",
-      generatedRouteTree: "./src/routeTree.gen.ts",
+      autoCodeSplitting: true,
+      routeFileIgnorePrefix: "~",
     }),
+    react(),
     tailwindcss(),
-    react({
-      babel: {
-        plugins: [["babel-plugin-react-compiler"]],
-      },
-    }),
   ],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      "@repo/blocks": path.resolve(__dirname, "../../packages/blocks/src"),
+      "@repo/types": path.resolve(__dirname, "../../packages/types/src"),
+      react: path.resolve(__dirname, "node_modules/react"),
+      "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
+      "react-hook-form": path.resolve(__dirname, "node_modules/react-hook-form"),
+    },
+    dedupe: ["react", "react-dom", "react-hook-form"],
+  },
+  server: {
+    port: 5173,
+  },
 });

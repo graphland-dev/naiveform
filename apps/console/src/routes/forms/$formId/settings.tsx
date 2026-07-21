@@ -1,18 +1,20 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { useQuery, useMutation } from "@repo/convex/react";
-import { api } from "@repo/convex";
-import { getErrorMessage } from "@repo/convex/error";
-import { useForm } from "react-hook-form";
-import type { Control } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@repo/design-system/button";
-import { FormCheckbox } from "@repo/design-system/form/form-checkbox";
-import { FormFieldGroup } from "@repo/design-system/form/form-field-group";
-import { FormInput } from "@repo/design-system/form/form-input";
-import { FormTextarea } from "@repo/design-system/form/form-textarea";
-import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { FormFieldInput } from "@/components/form/form-field-input";
+import { FormFieldTextArea } from "@/components/form/form-field-textarea";
+import {
+  formQueryKey,
+  formQueryOptions,
+  formsQueryKey,
+  updateFormMutationFn,
+} from "./~util";
 
 const settingsSchema = z.object({
   title: z.string().min(1, "Form name is required"),
@@ -22,7 +24,7 @@ const settingsSchema = z.object({
     .optional()
     .refine(
       (v) => !v || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v),
-      "Use lowercase letters, numbers and hyphens only"
+      "Use lowercase letters, numbers and hyphens only",
     ),
   limitOneResponsePerPerson: z.boolean(),
   confirmationMessage: z.string().optional(),
@@ -31,9 +33,9 @@ const settingsSchema = z.object({
     .optional()
     .refine(
       (v) => v === undefined || v === "" || /^https?:\/\/.+/.test(v),
-      "Enter a valid URL or leave empty"
+      "Enter a valid URL or leave empty",
     ),
-  closeAtDate: z.string().optional(), // YYYY-MM-DD or empty
+  closeAtDate: z.string().optional(),
   notificationEmails: z
     .string()
     .optional()
@@ -58,8 +60,16 @@ export const Route = createFileRoute("/forms/$formId/settings")({
 
 function FormSettingsPage() {
   const { formId } = useParams({ from: "/forms/$formId/settings" });
-  const form = useQuery(api.forms.get, { formId: formId ?? "" });
-  const updateForm = useMutation(api.forms.update);
+  const queryClient = useQueryClient();
+  const { data: form, isLoading } = useQuery(formQueryOptions(formId ?? ""));
+
+  const updateMutation = useMutation({
+    mutationFn: updateFormMutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: formQueryKey(formId ?? "") });
+      void queryClient.invalidateQueries({ queryKey: formsQueryKey });
+    },
+  });
 
   const formRHF = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
@@ -101,10 +111,7 @@ function FormSettingsPage() {
       closeAtDate,
       notificationEmails: Array.isArray(s?.notificationEmails)
         ? s.notificationEmails.filter(Boolean).join("\n")
-        : typeof (s as { notificationEmail?: string })?.notificationEmail ===
-            "string"
-          ? (s as { notificationEmail: string }).notificationEmail
-          : "",
+        : "",
       isClosed: form.isClosed ?? false,
       archived: form.archived ?? false,
     });
@@ -119,30 +126,33 @@ function FormSettingsPage() {
     const redirectUrl =
       typeof data.redirectUrl === "string" ? data.redirectUrl.trim() : "";
     try {
-      await updateForm({
-        formId: formId ?? "",
-        title: data.title.trim(),
-        description: data.description?.trim() || undefined,
-        slug: data.slug?.trim() || undefined,
-        isClosed: data.isClosed,
-        archived: data.archived,
-        settings: {
-          limitOneResponsePerPerson: data.limitOneResponsePerPerson,
-          confirmationMessage: data.confirmationMessage?.trim() || undefined,
-          redirectUrl: redirectUrl || undefined,
-          webhooks: form.settings?.webhooks ?? [],
-          notificationEmails: data.notificationEmails
-            ? data.notificationEmails
-                .split(/[\n,]+/)
-                .map((e) => e.trim())
-                .filter(Boolean)
-            : undefined,
-          closeAt,
+      await updateMutation.mutateAsync({
+        id: formId ?? "",
+        patch: {
+          title: data.title.trim(),
+          description: data.description?.trim() || undefined,
+          slug: data.slug?.trim() || undefined,
+          isClosed: data.isClosed,
+          archived: data.archived,
+          settings: {
+            limitOneResponsePerPerson: data.limitOneResponsePerPerson,
+            confirmationMessage: data.confirmationMessage?.trim() || undefined,
+            redirectUrl: redirectUrl || undefined,
+            webhooks: form.settings?.webhooks ?? [],
+            notificationEmails: data.notificationEmails
+              ? data.notificationEmails
+                  .split(/[\n,]+/)
+                  .map((e) => e.trim())
+                  .filter(Boolean)
+              : undefined,
+            closeAt,
+          },
         },
       });
       formRHF.reset(data);
     } catch (err) {
-      const message = getErrorMessage(err, "Failed to save settings");
+      const message =
+        err instanceof Error ? err.message : "Failed to save settings";
       const isSlugError = message.toLowerCase().includes("slug");
       if (isSlugError) {
         formRHF.setError("slug", { message });
@@ -152,10 +162,10 @@ function FormSettingsPage() {
     }
   };
 
-  if (form === undefined) {
+  if (isLoading) {
     return <div className="text-muted-foreground">Loading…</div>;
   }
-  if (form === null) {
+  if (!form) {
     return <div className="text-destructive">Form not found.</div>;
   }
 
@@ -169,70 +179,128 @@ function FormSettingsPage() {
       </p>
 
       <form onSubmit={formRHF.handleSubmit(onSubmit)} className="space-y-6">
-        <FormInput
+        <Controller
           name="title"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Form name"
-          placeholder="Untitled form"
-          required
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldInput
+              label="Form name"
+              placeholder="Untitled form"
+              required
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
-        <FormTextarea
+        <Controller
           name="description"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Form description"
-          description="Optional short description shown to respondents."
-          placeholder="Add a short description"
-          rows={2}
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldTextArea
+              label="Form description"
+              description="Optional short description shown to respondents."
+              placeholder="Add a short description"
+              rows={2}
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
-        <FormInput
+        <Controller
           name="slug"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Public URL slug"
-          description="Used in the shareable form URL (e.g. event-form-abc12). Letters, numbers and hyphens only."
-          placeholder="my-form"
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldInput
+              label="Public URL slug"
+              description="Used in the shareable form URL (e.g. event-form-abc12). Letters, numbers and hyphens only."
+              placeholder="my-form"
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
 
-        <FormFieldGroup title="Response options">
-          <FormCheckbox
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium text-foreground">
+            Response options
+          </legend>
+          <Controller
             name="limitOneResponsePerPerson"
-            control={formRHF.control as Control<SettingsValues>}
-            label="Limit to one response per person"
+            control={formRHF.control}
+            render={({ field }) => (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="limitOneResponsePerPerson"
+                  checked={field.value}
+                  onCheckedChange={(checked) =>
+                    field.onChange(checked === true)
+                  }
+                />
+                <Label htmlFor="limitOneResponsePerPerson">
+                  Limit to one response per person
+                </Label>
+              </div>
+            )}
           />
-        </FormFieldGroup>
+        </fieldset>
 
-        <FormTextarea
+        <Controller
           name="confirmationMessage"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Confirmation message"
-          description="Shown after someone submits the form (optional)."
-          placeholder="Thanks for your response!"
-          rows={2}
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldTextArea
+              label="Confirmation message"
+              description="Shown after someone submits the form (optional)."
+              placeholder="Thanks for your response!"
+              rows={2}
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
 
-        <FormInput
+        <Controller
           name="redirectUrl"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Redirect URL after submit"
-          type="url"
-          placeholder="https://..."
-          description="Leave empty to show the confirmation message on the same page."
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldInput
+              label="Redirect URL after submit"
+              type="url"
+              placeholder="https://..."
+              description="Leave empty to show the confirmation message on the same page."
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
 
-        <FormTextarea
+        <Controller
           name="notificationEmails"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Emails for new response notifications"
-          placeholder="you@example.com"
-          description="One email per line or comma-separated. All receive a notification when someone submits (optional)"
-          rows={3}
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldTextArea
+              label="Emails for new response notifications"
+              placeholder="you@example.com"
+              description="One email per line or comma-separated. All receive a notification when someone submits (optional)"
+              rows={3}
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
 
-        <FormInput
+        <Controller
           name="closeAtDate"
-          control={formRHF.control as Control<SettingsValues>}
-          label="Close form on date"
-          type="date"
-          description="Form will stop accepting responses after this date (optional)."
+          control={formRHF.control}
+          render={({ field, fieldState }) => (
+            <FormFieldInput
+              label="Close form on date"
+              type="date"
+              description="Form will stop accepting responses after this date (optional)."
+              error={fieldState.error?.message}
+              {...field}
+            />
+          )}
         />
 
         <p className="text-sm text-muted-foreground">
@@ -247,20 +315,47 @@ function FormSettingsPage() {
           tab.
         </p>
 
-        <FormFieldGroup title="Status">
-          <FormCheckbox
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium text-foreground">Status</legend>
+          <Controller
             name="isClosed"
-            control={formRHF.control as Control<SettingsValues>}
-            label="Form is closed (stop accepting responses)"
+            control={formRHF.control}
+            render={({ field }) => (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="isClosed"
+                  checked={field.value}
+                  onCheckedChange={(checked) =>
+                    field.onChange(checked === true)
+                  }
+                />
+                <Label htmlFor="isClosed">
+                  Form is closed (stop accepting responses)
+                </Label>
+              </div>
+            )}
           />
           <div className="bg-destructive/30 py-2 px-1">
-            <FormCheckbox
+            <Controller
               name="archived"
-              control={formRHF.control as Control<SettingsValues>}
-              label="Archive form (hide from dashboard, keep data)"
+              control={formRHF.control}
+              render={({ field }) => (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="archived"
+                    checked={field.value}
+                    onCheckedChange={(checked) =>
+                      field.onChange(checked === true)
+                    }
+                  />
+                  <Label htmlFor="archived">
+                    Archive form (hide from dashboard, keep data)
+                  </Label>
+                </div>
+              )}
             />
           </div>
-        </FormFieldGroup>
+        </fieldset>
 
         {formRHF.formState.errors.root && (
           <p className="text-sm text-destructive" role="alert">

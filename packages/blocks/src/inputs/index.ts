@@ -26,3 +26,5 @@ export { LinearScaleInput } from "./linear-scale-input";
 export type { LinearScaleInputProps } from "./linear-scale-input";
 export { YesNoInput } from "./yes-no-input";
 export type { YesNoInputProps } from "./yes-no-input";
+export { FileInput } from "./file-input";
+export type { FileInputProps } from "./file-input";
