@@ -23,8 +23,14 @@ export default defineSchema({
     username: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
+    plan: v.optional(v.string()), // free, pro, team
+    polarSubscriptionId: v.optional(v.string()),
+    polarCustomerId: v.optional(v.string()),
+    planStatus: v.optional(v.string()),
   })
     .index("by_auth_id", ["authId"])
+    .index("by_polar_customer", ["polarCustomerId"])
+    .index("by_polar_subscription", ["polarSubscriptionId"])
     .index("by_custom_id", ["id"]),
 
   forms: defineTable({
